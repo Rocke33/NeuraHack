@@ -1,0 +1,360 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model DMA {
+  dmaId        String   @id @map("dma_id")
+  name         String
+  zoneCode     String   @map("zone_code")
+  centroidLat  Float    @map("centroid_lat")
+  centroidLon  Float    @map("centroid_lon")
+  populationEst Int     @default(0) @map("population_est")
+  pipeKmEst    Float    @default(0) @map("pipe_km_est")
+  parentDmaId  String?  @map("parent_dma_id")
+  boundaryJson String?  @map("boundary_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  metrics            DMAMetric[]
+  pressureEvents     PressureEvent[]
+  pressureFeedStatus PressureFeedStatus?
+  citizenReports     CitizenReport[]
+  reportClusters     ReportCluster[]
+  criticalSites      CriticalSite[]
+  landmarks          Landmark[]
+  workOrders         WorkOrder[]
+  cases              Case[]
+  intelligenceResults IntelligenceResult[]
+  fusionResults      FusionResult[]
+
+  @@map("dmas")
+}
+
+model DMAMetric {
+  id                   Int      @id @default(autoincrement())
+  dmaId                String   @map("dma_id")
+  ts                   String
+  meteredConsumptionKl Float    @map("metered_consumption_kl")
+  nightFlowKlH         Float    @map("night_flow_kl_h")
+  inflowKl             Float?   @map("inflow_kl")
+  dataQualityFlags     String   @map("data_quality_flags") // JSON array string
+  groundTruthTag       String?  @map("ground_truth_tag")
+  source               String   @default("original") // original | synthetic_baseline | overlay | api_ingest
+  overlayTs            String?  @map("overlay_ts")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@unique([dmaId, ts])
+  @@index([dmaId, ts])
+  @@map("dma_metrics")
+}
+
+model PressureEvent {
+  eventId     String  @id @map("event_id")
+  dmaId       String  @map("dma_id")
+  tsStart     String  @map("ts_start")
+  tsEnd       String? @map("ts_end")
+  severity    String
+  pressureKpa Float   @map("pressure_kpa")
+  sensorId    String  @map("sensor_id")
+  feedStatus  String  @map("feed_status")
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@index([dmaId])
+  @@map("pressure_events")
+}
+
+model PressureFeedStatus {
+  dmaId              String  @id @map("dma_id")
+  sensorId           String  @map("sensor_id")
+  feedStatus         String  @map("feed_status") // live | stale | offline
+  lastLiveAt         String  @map("last_live_at")
+  overlayTs          String? @map("overlay_ts")
+  globalIngestStatus String  @default("ok") @map("global_ingest_status")
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@map("pressure_feed_statuses")
+}
+
+model CitizenReport {
+  reportId         String  @id @map("report_id")
+  ts               String
+  channel          String
+  text             String
+  normalizedText   String  @map("normalized_text")
+  language         String
+  detectedCategory String  @map("detected_category")
+  landmark         String?
+  dmaIdHint        String? @map("dma_id_hint")
+  resolvedDmaId    String? @map("resolved_dma_id")
+  resolutionMethod String  @map("resolution_method")
+  nlpConfidence    Float   @map("nlp_confidence")
+  lat              Float?
+  lon              Float?
+  duplicateOf      String? @map("duplicate_of")
+  clusterId        String? @map("cluster_id")
+  source           String  @default("original")
+
+  dma DMA? @relation(fields: [resolvedDmaId], references: [dmaId], onDelete: SetNull)
+
+  @@index([resolvedDmaId, ts])
+  @@map("citizen_reports")
+}
+
+model ReportCluster {
+  clusterId        String  @id @map("cluster_id")
+  dmaId            String? @map("dma_id")
+  representativeId String  @map("representative_id")
+  category         String
+  reportCount      Int     @map("report_count")
+  uniqueFlag       Boolean @map("unique_flag")
+  firstTs          String  @map("first_ts")
+  lastTs           String  @map("last_ts")
+  channelsJson     String  @map("channels_json")
+
+  dma DMA? @relation(fields: [dmaId], references: [dmaId], onDelete: SetNull)
+
+  @@map("report_clusters")
+}
+
+model CriticalSite {
+  siteId   String @id @map("site_id")
+  name     String
+  siteType String @map("site_type")
+  dmaId    String @map("dma_id")
+  lat      Float
+  lon      Float
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@map("critical_sites")
+}
+
+model Landmark {
+  landmarkId String @id @map("landmark_id")
+  landmark   String
+  aliases    String
+  dmaId      String @map("dma_id")
+  lat        Float
+  lon        Float
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@map("landmarks")
+}
+
+model WorkOrder {
+  woId              String  @id @map("wo_id")
+  dmaId             String  @map("dma_id")
+  openedAt          String  @map("opened_at")
+  type              String
+  status            String
+  priorityHint      String  @map("priority_hint")
+  slaHoursRemaining Float?  @map("sla_hours_remaining")
+  assigneeRole      String? @map("assignee_role")
+  closedAt          String? @map("closed_at")
+  resolutionCode    String? @map("resolution_code")
+  notes             String?
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@index([dmaId, status])
+  @@map("work_orders")
+}
+
+model Crew {
+  crewId          String  @id @map("crew_id")
+  crewName        String  @map("crew_name")
+  crewType        String  @map("crew_type")
+  assigneeRole    String? @map("assignee_role")
+  shift           String
+  shiftStart      String  @map("shift_start")
+  shiftEnd        String  @map("shift_end")
+  status          String
+  baseZoneCode    String? @map("base_zone_code")
+  maxJobsPerShift Int     @default(1) @map("max_jobs_per_shift")
+
+  assignments CaseAssignment[]
+
+  @@map("crews")
+}
+
+model Case {
+  caseId         String  @id @map("case_id")
+  dmaId          String  @map("dma_id")
+  woId           String? @map("wo_id")
+  title          String
+  status         String
+  priorityTier   String  @map("priority_tier")
+  riskCategory   String  @map("risk_category")
+  owner          String
+  assignedCrewId String? @map("assigned_crew_id")
+  nextStep       String  @map("next_step")
+  resolutionCode String? @map("resolution_code")
+  notes          String?
+  slaDeadline    String? @map("sla_deadline")
+  evidenceJson   String  @map("evidence_json")
+  caveatsJson    String  @map("caveats_json")
+  createdAt      String  @map("created_at")
+  updatedAt      String  @map("updated_at")
+
+  dma         DMA              @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+  assignments CaseAssignment[]
+  audits      CaseAudit[]
+
+  @@index([dmaId, status])
+  @@map("cases")
+}
+
+model CaseAssignment {
+  id         Int     @id @default(autoincrement())
+  caseId     String  @map("case_id")
+  crewId     String  @map("crew_id")
+  assignedBy String  @map("assigned_by")
+  assignedAt String  @map("assigned_at")
+  notes      String?
+
+  case Case @relation(fields: [caseId], references: [caseId], onDelete: Cascade)
+  crew Crew @relation(fields: [crewId], references: [crewId], onDelete: Cascade)
+
+  @@map("case_assignments")
+}
+
+model CaseAudit {
+  id        Int     @id @default(autoincrement())
+  caseId    String  @map("case_id")
+  actor     String
+  action    String
+  prevValue String? @map("prev_value")
+  newValue  String? @map("new_value")
+  ts        String
+  notes     String?
+
+  case Case @relation(fields: [caseId], references: [caseId], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("case_audits")
+}
+
+model IntelligenceResult {
+  id          Int    @id @default(autoincrement())
+  snapshotId  String @map("snapshot_id")
+  dmaId       String @map("dma_id")
+  role        String
+  score       Float
+  confidence  Float
+  payloadJson String @map("payload_json")
+  computedAt  String @map("computed_at")
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@index([snapshotId, dmaId])
+  @@map("intelligence_results")
+}
+
+model FusionResult {
+  id             Int     @id @default(autoincrement())
+  snapshotId     String  @map("snapshot_id")
+  dmaId          String  @map("dma_id")
+  priorityRank   Int     @map("priority_rank")
+  finalScore     Float   @map("final_score")
+  riskCategory   String  @map("risk_category")
+  confidence     Float
+  reviewRequired Boolean @map("review_required")
+  payloadJson    String  @map("payload_json")
+  computedAt     String  @map("computed_at")
+
+  dma DMA @relation(fields: [dmaId], references: [dmaId], onDelete: Cascade)
+
+  @@index([snapshotId, dmaId])
+  @@map("fusion_results")
+}
+
+model PrioritySnapshot {
+  snapshotId  String @id @map("snapshot_id")
+  evalTs      String @map("eval_ts")
+  payloadJson String @map("payload_json")
+  createdAt   String @map("created_at")
+
+  @@map("priority_snapshots")
+}
+
+model IngestionJob {
+  jobId        String @id @map("job_id")
+  sourceName   String @map("source_name")
+  datasetType  String @map("dataset_type")
+  totalRows    Int    @map("total_rows")
+  acceptedRows Int    @map("accepted_rows")
+  rejectedRows Int    @map("rejected_rows")
+  status       String
+  createdAt    String @map("created_at")
+
+  errors IngestionError[]
+
+  @@map("ingestion_jobs")
+}
+
+model IngestionError {
+  id         Int    @id @default(autoincrement())
+  jobId      String @map("job_id")
+  rowNumber  Int    @map("row_number")
+  reason     String
+  rawPreview String @map("raw_preview")
+  createdAt  String @map("created_at")
+
+  job IngestionJob @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
+
+  @@map("ingestion_errors")
+}
+
+model ScenarioReplay {
+  replayId   String @id @map("replay_id")
+  scenarioId String @map("scenario_id")
+  status     String
+  beforeJson String @map("before_json")
+  afterJson  String @map("after_json")
+  eventsJson String @map("events_json")
+  createdAt  String @map("created_at")
+
+  @@map("scenario_replays")
+}
+
+model SystemEvent {
+  id          Int    @id @default(autoincrement())
+  ts          String
+  level       String
+  eventType   String @map("event_type")
+  message     String
+  detailsJson String @map("details_json")
+
+  @@index([ts])
+  @@map("system_events")
+}
+
+model ModelHealth {
+  roleName    String @id @map("role_name")
+  status      String
+  version     String
+  latencyMs   Float  @map("latency_ms")
+  lastRunAt   String @map("last_run_at")
+  detailsJson String @map("details_json")
+
+  @@map("model_health")
+}
+
+model PlatformSettings {
+  key       String @id
+  valueJson String @map("value_json")
+  version   Int    @default(1)
+  updatedBy String @map("updated_by")
+  updatedAt String @map("updated_at")
+
+  @@map("platform_settings")
+}

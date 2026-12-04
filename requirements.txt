@@ -1,0 +1,3 @@
+# Zero external runtime dependencies required!
+# The platform runs entirely on Python 3.11+ standard library for fast,
+# reproducible, CPU-only deployment in offline or restricted environments.

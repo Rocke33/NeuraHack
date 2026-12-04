@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aquasense-postgres
+    environment:
+      POSTGRES_USER: aquasense
+      POSTGRES_PASSWORD: aquasense_dev_password
+      POSTGRES_DB: aquasense
+    ports:
+      - "5432:5432"
+    volumes:
+      - aquasense_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aquasense -d aquasense"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  aquasense:
+    build: .
+    container_name: aquasense-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: postgresql://aquasense:aquasense_dev_password@postgres:5432/aquasense
+      DATA_PACK_DIR: /app/Data_Pack
+      CORS_ORIGINS: "*"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  aquasense_pgdata:

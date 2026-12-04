@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NRW Leak Prioritization Command Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>NRW &amp; Leak Prioritization Command Center</h1>
+        <p class="subtitle">Multi-Signal Fusion • Constrained Dispatch • Safe Human-in-the-Loop Decisions</p>
+      </div>
+    </div>
+    <div class="status-cluster">
+      <span id="badge-ingest" class="pill pill-ok">INGEST: OK</span>
+      <span id="badge-eval-ts" class="pill pill-muted">EVAL: --</span>
+      <span id="badge-version" class="pill pill-muted">--</span>
+    </div>
+  </header>
+
+  <section id="alert-banner" class="system-banner hidden"></section>
+
+  <section class="scenario-bar">
+    <div class="scenario-group">
+      <span class="label">SCENARIO REPLAY:</span>
+      <button class="btn btn-ghost" onclick="replayReset()">Baseline (28d)</button>
+      <button class="btn btn-scenario" onclick="replayScenario('A')">A: Billing Spike</button>
+      <button class="btn btn-scenario" onclick="replayScenario('B')">B: Report Flood</button>
+      <button class="btn btn-scenario" onclick="replayScenario('C')">C: Stale Pressure</button>
+      <button class="btn btn-accent" onclick="replayScenario('B+C')">B+C: Combined</button>
+      <button class="btn btn-scenario" onclick="replayScenario('D')">D: Heat + Leak</button>
+      <button class="btn btn-scenario" onclick="replayScenario('E')">E: Case Closure</button>
+    </div>
+    <div class="scenario-group">
+      <button class="btn btn-warn" onclick="testInvalidIngest()">Run invalid_ingest.csv</button>
+      <a class="btn btn-ghost" href="/api/v1/audit?download=1" target="_blank">Export Audit JSON</a>
+    </div>
+  </section>
+
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-label">Critical / High DMAs</div>
+      <div id="kpi-high" class="kpi-val">--</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Verify-First Conflicts</div>
+      <div id="kpi-conflicts" class="kpi-val">--</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Degraded Telemetry</div>
+      <div id="kpi-degraded" class="kpi-val">--</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Available Shift Crews</div>
+      <div id="kpi-crews" class="kpi-val">--</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Operator Cases</div>
+      <div id="kpi-cases" class="kpi-val">--</div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section class="left-pane">
+      <div class="tabs">
+        <button class="tab active" data-tab="queue" onclick="switchTab('queue')">Priority Queue</button>
+        <button class="tab" data-tab="map" onclick="switchTab('map')">DMA Spatial Map</button>
+        <button class="tab" data-tab="timeseries" onclick="switchTab('timeseries')">28d Baseline &amp; Telemetry</button>
+        <button class="tab" data-tab="resilience" onclick="switchTab('resilience')">Resilience &amp; Observability</button>
+      </div>
+
+      <div id="tab-queue" class="tab-panel active">
+        <div class="table-wrap">
+          <table class="queue-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>DMA</th>
+                <th>Tier &amp; Score</th>
+                <th>Pattern</th>
+                <th>Signals (T / H / C)</th>
+                <th>Confidence</th>
+                <th>Crew Plan</th>
+                <th>Case Owner / Status</th>
+              </tr>
+            </thead>
+            <tbody id="queue-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-map" class="tab-panel">
+        <div class="map-header">
+          <span>Dhaka Synthetic DMA Network — Polygons, Critical Sites &amp; Citizen Reports</span>
+          <div class="map-legend">
+            <span class="leg"><i class="dot crit"></i>Critical/High</span>
+            <span class="leg"><i class="dot warn"></i>Verify-First/Med</span>
+            <span class="leg"><i class="dot ok"></i>Monitor/Artifact</span>
+            <span class="leg"><i class="dot deg"></i>Degraded Ring</span>
+          </div>
+        </div>
+        <div id="map-container" class="map-container"></div>
+      </div>
+
+      <div id="tab-timeseries" class="tab-panel">
+        <div id="ts-header" class="ts-header">Select a DMA from the queue to inspect 28-day baseline vs recent observations.</div>
+        <div id="ts-chart" class="ts-chart"></div>
+      </div>
+
+      <div id="tab-resilience" class="tab-panel">
+        <div class="resilience-grid">
+          <div class="panel-box">
+            <h3>Fault Injection &amp; Degraded Mode Controls</h3>
+            <p class="muted">Demonstrate safe fallback, missing-role fusion, and read-only snapshot mode.</p>
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-model-down" onchange="updateResilience()" />
+                <span>Simulate ML Ranker Unavailable (Activate Deterministic Fallback Ranker)</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-db-down" onchange="updateResilience()" />
+                <span>Simulate DB Outage (Serve Cached Read-Only Priority Snapshot)</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-role-temporal" onchange="updateResilience()" />
+                <span>Disable Role 1: Temporal / NRW Anomaly Engine</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-role-hydraulic" onchange="updateResilience()" />
+                <span>Disable Role 2: Hydraulic &amp; Asset Stress Engine</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-role-citizen" onchange="updateResilience()" />
+                <span>Disable Role 3: Citizen Report NLP &amp; Dedup Engine</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <h3>Live API &amp; Ingest Telemetry</h3>
+            <div id="obs-metrics" class="obs-metrics"></div>
+          </div>
+
+          <div class="panel-box full-width">
+            <h3>Rejected Ingest Quarantine Log (<span id="rej-count">0</span>)</h3>
+            <div id="rej-log" class="log-box"></div>
+          </div>
+
+          <div class="panel-box full-width">
+            <h3>Recent Audit Events</h3>
+            <div id="audit-log-box" class="log-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right-pane">
+      <div id="inspector-empty" class="empty-state">Select a DMA row to inspect evidence, explanations, and case workflow.</div>
+      <div id="inspector-body" class="hidden">
+        <div class="inspector-head">
+          <div>
+            <div id="ins-title" class="ins-title">--</div>
+            <div id="ins-subtitle" class="ins-subtitle">--</div>
+          </div>
+          <div class="lang-switch">
+            <button id="btn-lang-en" class="btn-mini active" onclick="setLang('en')">EN</button>
+            <button id="btn-lang-bn" class="btn-mini" onclick="setLang('bn')">বাংলা</button>
+          </div>
+        </div>
+
+        <div id="ins-badges" class="ins-badges"></div>
+
+        <div class="card">
+          <h4>Decision Support Card</h4>
+          <div id="ins-card-content" class="card-lines"></div>
+          <div id="ins-bn-box" class="bn-box hidden"></div>
+        </div>
+
+        <div class="card">
+          <h4>Fusion Policy &amp; Alternatives Considered</h4>
+          <div id="ins-conflicts"></div>
+          <ul id="ins-alternatives" class="alt-list"></ul>
+        </div>
+
+        <div class="card">
+          <h4>Case Workflow &amp; Human Ownership</h4>
+          <div id="case-box"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "version": "1.2.0-l2-logistic",
+  "trained_episodes": 10,
+  "train_accuracy": 1.0,
+  "brier_score": 0.0323,
+  "bias": -2.6564,
+  "weights": {
+    "temporal_anomaly": 2.0628,
+    "hydraulic_stress": 1.3381,
+    "citizen_report_signal": 0.1647,
+    "nrw_volume_norm": 1.6506,
+    "critical_site_impact": 0.4582,
+    "sla_urgency": 1.5175,
+    "population_norm": -0.0203
+  }
+}

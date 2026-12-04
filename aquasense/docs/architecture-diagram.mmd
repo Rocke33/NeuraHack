@@ -1,0 +1,26 @@
+flowchart TD
+    DS["Data Sources<br/>(DMA Metrics, Citizen Reports BN/EN/Banglish, Pressure Events, Work Orders, Crews, GeoJSON, Gazetteer)"]
+    ING["Ingestion Layer<br/>(Fastify + csv-parse + Quirk Normalizer)"]
+    VAL["Data Validation<br/>(Zod Schemas + Invalid Quarantine Log)"]
+
+    T["Temporal Intelligence<br/>(28d Median/MAD, 7d MA, CUSUM, OLS, Billing/Heat Classifier)"]
+    H["Hydraulic Intelligence<br/>(Pressure kPa Drop, WO Age/SLA, Feed Freshness)"]
+    C["Citizen NLP Intelligence<br/>(EN/BN/Banglish Norm, TF-IDF Dedup, Gazetteer, Clusters)"]
+    I["Operational Impact Intelligence<br/>(Haversine Critical Sites, Population, Crew Constraints)"]
+
+    FUS["Signal Fusion Policy Engine<br/>(Weighted Fusion, Conflict Rules, Degraded Telemetry, Fallback Mode)"]
+    RNK["Risk Ranking &amp; Crew Allocation<br/>(Ranked Queue + Shift-Constrained Human Confirmation)"]
+    APP["Operator Application<br/>(28 React Views, Leaflet Map, Recharts, Bilingual Explanations)"]
+    CAS["Case Management<br/>(NEW -> ACKNOWLEDGED -> ASSIGNED -> INVESTIGATING -> RESOLVED / CLOSED)"]
+    MON["Monitoring and Audit<br/>(/health, /ready, /metrics Prometheus, SSE Stream, PII-Redacted JSON Logs)"]
+
+    DS --> ING --> VAL
+    VAL --> T
+    VAL --> H
+    VAL --> C
+    VAL --> I
+    T --> FUS
+    H --> FUS
+    C --> FUS
+    I --> FUS
+    FUS --> RNK --> APP --> CAS --> MON

@@ -1,0 +1,19 @@
+services:
+  nrw-command-platform:
+    build: .
+    container_name: nrw-command-platform
+    ports:
+      - "8080:8080"
+    environment:
+      - NRW_HOST=0.0.0.0
+      - NRW_PORT=8080
+      - NRW_DB_PATH=/app/data/platform.db
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
